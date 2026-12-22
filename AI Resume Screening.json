@@ -1,0 +1,458 @@
+{
+  "name": "AI Resume Screening",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Resume",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        48,
+        -48
+      ],
+      "id": "235af63f-7202-45ad-aa6d-c81481b4635f",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5e4fa9ac-f309-48e6-817b-42e7f321a006",
+              "name": "candidate_name",
+              "value": "={{ Object.entries($('Resume Submission').first().json).find(([key]) => key.trim() === 'Candidate Name')?.[1] }}",
+              "type": "string"
+            },
+            {
+              "id": "798c32de-d401-49db-b448-f3f38d5b5bf3",
+              "name": "candidate_email",
+              "value": "={{ $('Resume Submission').item.json[\"Email Address\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "8691f9b4-770a-4392-a683-4de9547867d8",
+              "name": "resume_text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "19d563f3-8eb2-42ec-8023-f20be59d8666",
+              "name": "source_file",
+              "value": "={{ $('Resume Submission').item.binary.Resume.fileName }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        -48
+      ],
+      "id": "75a6aa1d-203d-4c34-89c2-c4165c231c94",
+      "name": "Prepare Resume Metadata"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "value": "resume_screening_key",
+          "mode": "list"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        496,
+        -48
+      ],
+      "id": "c23c2341-fc0d-494c-905b-13b7ec672095",
+      "name": "Store Resume Embeddings"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        496,
+        160
+      ],
+      "id": "085dcb24-44fe-4ae5-bd10-063449517e70",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "7Ua01q4q0VXl4q5L",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.resume_text }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "candidate_name",
+                "value": "={{ $json.candidate_name }}"
+              },
+              {
+                "name": "candidate_email",
+                "value": "={{ $json.candidate_email }}"
+              },
+              {
+                "name": "source_file",
+                "value": "={{ $json.source_file }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        160
+      ],
+      "id": "8c1b5e36-a60d-4dfd-9123-a994c51ec1be",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "formTitle": "AI Resume Screening",
+        "formDescription": "Upload your resume for job-related screening",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "\tCandidate Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email Address",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Resume",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -160,
+        -48
+      ],
+      "id": "74802c65-d07a-466b-aee0-0ae26fb56ac9",
+      "name": "Resume Submission",
+      "webhookId": "2515041d-db1c-4d22-8a6c-d73ad9a3d42e"
+    },
+    {
+      "parameters": {
+        "formTitle": "Job Description Submission",
+        "formDescription": "Submit a job description to screen uploaded resumes.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Job Description",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -160,
+        272
+      ],
+      "id": "cdffdb67-c45d-44cc-938f-acf5da89c532",
+      "name": "Job Description",
+      "webhookId": "0426af43-71ff-4245-9a8d-de8c04dee890"
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "memoryKey": {
+          "__rl": true,
+          "value": "resume_screening_key",
+          "mode": "list",
+          "cachedResultName": "resume_screening_key"
+        },
+        "prompt": "={{ $json[\"Job Description\"] }}",
+        "topK": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        48,
+        304
+      ],
+      "id": "ade89b19-a59d-4a8d-a878-72f9657d8058",
+      "name": "Retrieve Relevant Resumes"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        32,
+        528
+      ],
+      "id": "4896df8e-79e4-4e76-80ca-f5f338bc6e1a",
+      "name": "Embeddings Google Gemini1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "7Ua01q4q0VXl4q5L",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\nYou are an AI Resume Screening Assistant.\n\nYour task is to evaluate a candidate's complete resume against the job description.\n\nJOB DESCRIPTION:\n{{ $('Job Description').first().json[\"Job Description\"] }}\n\nCANDIDATE NAME:\n{{ $json.candidate_name }}\n\nCANDIDATE EMAIL:\n{{ $json.candidate_email }}\n\nCOMPLETE RETRIEVED RESUME:\n{{ $json.resume_text }}\n\nEVALUATION CRITERIA:\n\n1. Required technical skills.\n2. Preferred technical skills.\n3. Relevant projects and internship experience.\n4. Educational qualifications.\n5. Data analytics and visualization experience.\n6. Missing or insufficiently evidenced skills.\n\nIMPORTANT RULES:\n\n- Evaluate the complete resume, not individual sections in isolation.\n- Consider all retrieved resume chunks together.\n- Do not mark a skill as missing if it is clearly mentioned anywhere in the provided resume.\n- Do not invent qualifications or experience.\n- Distinguish between skills explicitly demonstrated and skills merely listed.\n- Assess only job-related qualifications.\n- Do not use age, gender, religion, caste, photograph, or other protected personal characteristics.\n- The recommendation must support human review, not replace human hiring decisions.\n- Do not assign full credit to a skill merely because it appears in the technical skills list.\n- Distinguish between skills demonstrated through projects or internships and skills only listed.\n- Verify that experience dates are consistent with the current date.\n- If a date appears inconsistent, flag it for human verification instead of assuming it is incorrect.\n- Calculate the match percentage based on evidence and relevance, not general impressions.\n- Do not automatically assign 100% or a very high score without sufficient evidence.\n- Explain how the overall match percentage was determined.\nOUTPUT FORMAT:\n\nCandidate Name:\nCandidate Email:\nRequired Skills Match:\nPreferred Skills Match:\nRelevant Experience:\nEducation Relevance:\nMissing Skills:\nStrengths:\nAreas for Improvement:\nOverall Match Percentage:\nRecommendation: Strong Match / Moderate Match / Low Match\nReason for Recommendation:\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        624,
+        304
+      ],
+      "id": "104b2771-c5dc-4ff0-b5d6-7ba2c694d302",
+      "name": "AI Resume Screening Evaluator"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        512
+      ],
+      "id": "e507ef61-fc5e-40bc-8a87-bb727d2b3bbc",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "7Ua01q4q0VXl4q5L",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nconst chunks = items.map(item => {\n  const doc = item.json.document || {};\n  const metadata = doc.metadata || {};\n\n  return {\n    candidate_name: metadata.candidate_name || \"Unknown\",\n    candidate_email: metadata.candidate_email || \"\",\n    source_file: metadata.source_file || \"\",\n    pageContent: doc.pageContent || \"\"\n  };\n});\n\n// Group chunks by candidate email\nconst candidates = {};\n\nfor (const chunk of chunks) {\n  const key = chunk.candidate_email || chunk.source_file || chunk.candidate_name;\n\n  if (!candidates[key]) {\n    candidates[key] = {\n      candidate_name: chunk.candidate_name,\n      candidate_email: chunk.candidate_email,\n      source_file: chunk.source_file,\n      resume_text: []\n    };\n  }\n\n  if (chunk.pageContent) {\n    candidates[key].resume_text.push(chunk.pageContent);\n  }\n}\n\nreturn Object.values(candidates).map(candidate => ({\n  json: {\n    candidate_name: candidate.candidate_name,\n    candidate_email: candidate.candidate_email,\n    source_file: candidate.source_file,\n    resume_text: [...new Set(candidate.resume_text)].join(\"\\n\\n\")\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        304
+      ],
+      "id": "23b16a85-aa0a-4196-9815-75d3a66dd769",
+      "name": "Combine Resume Chunks"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nreturn items.map(item => {\n  const report = item.json.text || \"\";\n\n  const getSection = (name, nextSections = []) => {\n    const start = report.indexOf(name + \":\");\n    if (start === -1) return \"\";\n\n    const contentStart = start + name.length + 1;\n    let end = report.length;\n\n    for (const next of nextSections) {\n      const position = report.indexOf(next + \":\", contentStart);\n      if (position !== -1 && position < end) {\n        end = position;\n      }\n    }\n\n    return report.slice(contentStart, end).trim();\n  };\n\n  return {\n    json: {\n      candidate_name: getSection(\"Candidate Name\", [\"Candidate Email\"]),\n      candidate_email: getSection(\"Candidate Email\", [\"Required Skills Match\"]),\n      required_skills_match: getSection(\"Required Skills Match\", [\"Preferred Skills Match\"]),\n      preferred_skills_match: getSection(\"Preferred Skills Match\", [\"Relevant Experience\"]),\n      relevant_experience: getSection(\"Relevant Experience\", [\"Education Relevance\"]),\n      education_relevance: getSection(\"Education Relevance\", [\"Missing Skills\"]),\n      missing_skills: getSection(\"Missing Skills\", [\"Strengths\"]),\n      strengths: getSection(\"Strengths\", [\"Areas for Improvement\"]),\n      areas_for_improvement: getSection(\"Areas for Improvement\", [\"Overall Match Percentage\"]),\n      overall_match: getSection(\"Overall Match Percentage\", [\"Recommendation\"]),\n      recommendation: getSection(\"Recommendation\", [\"Reason for Recommendation\"]),\n      reason: getSection(\"Reason for Recommendation\")\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        304
+      ],
+      "id": "a9b75bab-f06a-4c9c-8a46-2911aede6f5a",
+      "name": "Format Screening Report"
+    },
+    {
+      "parameters": {
+        "sendTo": "greshika23@gmail.com",
+        "subject": "=AI Resume Screening Report – {{ $json.candidate_name }}",
+        "message": "=\n<h2>AI Resume Screening Report</h2>\n\n<hr>\n\n<h3>Candidate Information</h3>\n<p><b>Name:</b> {{ $json.candidate_name }}</p>\n<p><b>Email:</b> {{ $json.candidate_email }}</p>\n\n<h3>Screening Summary</h3>\n<p><b>Overall Match:</b> {{ $json.overall_match }}</p>\n<p><b>Recommendation:</b> {{ $json.recommendation }}</p>\n\n<hr>\n\n<h3>Required Skills Match</h3>\n<p>{{ $json.required_skills_match.replace(/\\n/g, '<br>') }}</p>\n\n<h3>Preferred Skills Match</h3>\n<p>{{ $json.preferred_skills_match.replace(/\\n/g, '<br>') }}</p>\n\n<h3>Relevant Experience</h3>\n<p>{{ $json.relevant_experience.replace(/\\n/g, '<br>') }}</p>\n\n<h3>Education</h3>\n<p>{{ $json.education_relevance.replace(/\\n/g, '<br>') }}</p>\n\n<h3>Missing Skills</h3>\n<p>{{ $json.missing_skills.replace(/\\n/g, '<br>') }}</p>\n\n<h3>Strengths</h3>\n<p>{{ $json.strengths.replace(/\\n/g, '<br>') }}</p>\n\n<h3>Areas for Improvement</h3>\n<p>{{ $json.areas_for_improvement.replace(/\\n/g, '<br>') }}</p>\n\n<h3>Reason for Recommendation</h3>\n<p>{{ $json.reason }}</p>\n\n<hr>\n\n<p><i>This AI-generated report supports human review and should not be used as the sole basis for hiring decisions.</i></p>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        1200,
+        304
+      ],
+      "id": "fdc04b97-6b02-4046-b075-fb478d4c8e09",
+      "name": "Send a message",
+      "webhookId": "3ae79e3b-5a8a-4b77-9aee-faead5a94f4c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "k7jPKcmtbDvuB3Af",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Prepare Resume Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Resume Metadata": {
+      "main": [
+        [
+          {
+            "node": "Store Resume Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store Resume Embeddings",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store Resume Embeddings",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume Submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job Description": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Relevant Resumes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Retrieve Relevant Resumes",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Relevant Resumes": {
+      "main": [
+        [
+          {
+            "node": "Combine Resume Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Resume Screening Evaluator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Resume Chunks": {
+      "main": [
+        [
+          {
+            "node": "AI Resume Screening Evaluator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Resume Screening Evaluator": {
+      "main": [
+        [
+          {
+            "node": "Format Screening Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Screening Report": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "fbf0cf03-02aa-4ad6-84fe-8b2abf15b870",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c2dc4a064f5e2715cbfdb3e0ed89a0f23a3bb6a4b549603e9e3db6a4e79425df"
+  },
+  "nodeGroups": [],
+  "id": "mbwSkeUVR6c6Gi6J",
+  "tags": []
+}
